@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import type { ScoreBreakdown } from '@/lib/types'
 import { IMPORTANCE_LEVELS, SCORE_DIMENSIONS, formatShare, isDefaultImportance, type Importance } from '@/lib/scoring'
+import { useLang } from '@/components/LangProvider'
+import { factorText } from '@/lib/i18n'
 
 interface WeightsPanelProps {
   importance: Importance
@@ -20,6 +22,9 @@ interface WeightsPanelProps {
  * "Adjust" button so the market list stays near the top.
  */
 export default function WeightsPanel({ importance, onChange, onReset }: WeightsPanelProps) {
+  const { dict } = useLang()
+  const t = dict.weights
+  const levelName = (level: number) => dict.importance[level] ?? IMPORTANCE_LEVELS[level]
   // null = not toggled yet: follow the breakpoint default (CSS below)
   const [open, setOpen] = useState<boolean | null>(null)
   const isDefault = isDefaultImportance(importance)
@@ -32,11 +37,9 @@ export default function WeightsPanel({ importance, onChange, onReset }: WeightsP
     <section aria-labelledby="weights-title" className="bg-white border border-line rounded-md px-6 py-5 mb-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-1">
-          <h2 id="weights-title" className="text-[17px] font-semibold m-0">Customise the ranking and set your priorities</h2>
+          <h2 id="weights-title" className="text-[17px] font-semibold m-0">{t.title}</h2>
           <p className="text-[13px] text-muted m-0">
-            {isDefault
-              ? 'All eight factors count equally. Change how much each one matters and the ranking updates straight away.'
-              : 'The ranking uses the importance you chose for each factor.'}
+            {isDefault ? t.defaultText : t.customText}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -46,7 +49,7 @@ export default function WeightsPanel({ importance, onChange, onReset }: WeightsP
               onClick={onReset}
               className="text-sm px-4 py-2 rounded-full border border-line bg-white text-muted hover:border-undp hover:text-undp cursor-pointer"
             >
-              Reset to equal
+              {t.reset}
             </button>
           )}
           <button
@@ -58,10 +61,10 @@ export default function WeightsPanel({ importance, onChange, onReset }: WeightsP
           >
             {open == null ? (
               <>
-                <span className="lg:hidden">Adjust</span>
-                <span className="hidden lg:inline">Hide</span>
+                <span className="lg:hidden">{t.adjust}</span>
+                <span className="hidden lg:inline">{t.hide}</span>
               </>
-            ) : open ? 'Hide' : 'Adjust'}
+            ) : open ? t.hide : t.adjust}
           </button>
         </div>
       </div>
@@ -73,7 +76,7 @@ export default function WeightsPanel({ importance, onChange, onReset }: WeightsP
             const id = `weight-${dim.key}`
             return (
               <div key={dim.key} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 text-[13px]">
-                <label htmlFor={id} className="w-full sm:w-[160px] shrink-0 font-medium">{dim.label}</label>
+                <label htmlFor={id} className="w-full sm:w-[160px] shrink-0 font-medium">{factorText(dict, dim.key, dim).label}</label>
                 <input
                   id={id}
                   type="range"
@@ -82,11 +85,11 @@ export default function WeightsPanel({ importance, onChange, onReset }: WeightsP
                   step={1}
                   value={level}
                   onChange={(e) => onChange(dim.key, Number(e.target.value))}
-                  aria-valuetext={IMPORTANCE_LEVELS[level]}
+                  aria-valuetext={levelName(level)}
                   className="flex-1 min-w-[120px] accent-undp cursor-pointer"
                 />
-                <span className={`w-[108px] shrink-0 ${level === 0 ? 'text-grey' : 'text-muted'}`}>{IMPORTANCE_LEVELS[level]}</span>
-                <span className="w-[44px] shrink-0 text-right font-mono tabular-nums text-grey">
+                <span className={`w-[108px] shrink-0 ${level === 0 ? 'text-grey' : 'text-muted'}`}>{levelName(level)}</span>
+                <span className="w-[44px] shrink-0 text-end font-mono tabular-nums text-grey">
                   {total > 0 ? formatShare(level / total) : '—'}
                 </span>
               </div>
@@ -94,10 +97,10 @@ export default function WeightsPanel({ importance, onChange, onReset }: WeightsP
           })}
         </div>
         {total === 0 ? (
-          <p className="text-[13px] text-danger mt-4 mb-0">Set at least one factor above “Ignore” to rank the markets.</p>
+          <p className="text-[13px] text-danger mt-4 mb-0">{t.noneSelected}</p>
         ) : (
           <p className="text-xs text-muted mt-4 mb-0">
-            When a market has no data for a factor, that factor’s share is spread over the others for that market.
+            {t.missingData}
           </p>
         )}
       </div>

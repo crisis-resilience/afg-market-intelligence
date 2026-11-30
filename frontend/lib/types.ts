@@ -8,6 +8,8 @@ export interface ProductSummary {
   last_year: number | null
   total_export_value_usd: number | null
   top_market_name: string | null
+  /** UN numeric code of the top market, for its name in other languages (absent from older backends) */
+  top_market_code?: string | null
 }
 
 export interface ScoreBreakdown {

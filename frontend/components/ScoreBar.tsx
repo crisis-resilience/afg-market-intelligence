@@ -31,11 +31,11 @@ export default function ScoreBar({ label, score, weight, labelWidth = 118, displ
           <div className={`h-full rounded-full ${scoreBarColor(score)} transition-all duration-500`} style={{ width: `${pct}%` }} />
         )}
       </div>
-      <span className={`w-[46px] shrink-0 text-right font-mono text-[12.5px] font-medium tabular-nums ${hasData ? scoreColor(score) : 'text-muted'}`}>
-        {hasData ? (displayValue ?? Math.round(pct)) : '—'}
+      <span className={`w-[46px] shrink-0 text-end font-mono text-[12.5px] font-medium tabular-nums ${hasData ? scoreColor(score) : 'text-muted'}`}>
+        <bdi dir="ltr">{hasData ? (displayValue ?? Math.round(pct)) : '—'}</bdi>
       </span>
       {weight != null && (
-        <span className="w-[40px] shrink-0 text-right font-mono text-[11.5px] text-grey">{formatShare(weight)}</span>
+        <span className="w-[40px] shrink-0 text-end font-mono text-[11.5px] text-grey"><bdi dir="ltr">{formatShare(weight)}</bdi></span>
       )}
     </div>
   )

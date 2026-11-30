@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { useLang } from '@/components/LangProvider'
 
 export default function InfoTooltip({ text }: { text: string }) {
+  const { dict } = useLang()
   const [open, setOpen] = useState(false)
 
   return (
@@ -13,7 +15,7 @@ export default function InfoTooltip({ text }: { text: string }) {
         onBlur={() => setOpen(false)}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
-        aria-label="More info"
+        aria-label={dict.common.moreInfo}
         aria-expanded={open}
         className="w-3.5 h-3.5 inline-flex items-center justify-center rounded-full border border-grey text-muted text-[9.5px] font-semibold leading-none cursor-help hover:border-undp hover:text-undp focus-visible:border-undp focus-visible:text-undp"
       >

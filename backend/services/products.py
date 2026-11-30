@@ -33,6 +33,7 @@ def list_products(db: Session) -> list[schemas.ProductSummary]:
         total_export = None
         last_year = None
         top_market_name = None
+        top_market_code = None
         has_data = False
 
         if latest_indicator:
@@ -59,6 +60,7 @@ def list_products(db: Session) -> list[schemas.ProductSummary]:
                 .first()
             )
             if top:
+                top_market_code = top.market_code
                 market = db.query(Market).filter(Market.country_code == top.market_code).first()
                 top_market_name = resolve_country_name(
                     top.market_code,
@@ -75,6 +77,7 @@ def list_products(db: Session) -> list[schemas.ProductSummary]:
             last_year=last_year,
             total_export_value_usd=total_export,
             top_market_name=top_market_name,
+            top_market_code=top_market_code,
         ))
     return results
 

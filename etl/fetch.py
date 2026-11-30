@@ -10,6 +10,7 @@ Comtrade improvements over the original client:
 import json
 import logging
 import os
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -417,7 +418,14 @@ def _save_wits_disk_cache(cache: dict) -> None:
         tmp_path = _WITS_CACHE_PATH.with_suffix(".tmp")
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(cache, f)
-        tmp_path.replace(_WITS_CACHE_PATH)  # atomic replace, safe if a run is killed mid-write
+        try:
+            tmp_path.replace(_WITS_CACHE_PATH)  # atomic replace, safe if a run is killed mid-write
+        except PermissionError:
+            # A synced folder (e.g. OneDrive on the host, mounted into the
+            # container) can briefly lock the file and refuse the rename;
+            # copy over it instead, so the cache is still kept.
+            shutil.copyfile(tmp_path, _WITS_CACHE_PATH)
+            tmp_path.unlink(missing_ok=True)
     except OSError as exc:
         _wits_disk_cache_writable = False
         logger.warning(

@@ -22,10 +22,15 @@ export default function PriceComparison({
   afghan,
   market,
   unit,
+  labels = { afghanistan: 'Afghanistan', marketAverage: 'Market average' },
+  ariaLabel = (a, m, u) => `Afghanistan ${a}${u ? ` per ${u}` : ''}; market average ${m}`,
 }: {
   afghan: number
   market: number
   unit: string | null
+  /** In the reader's language */
+  labels?: { afghanistan: string; marketAverage: string }
+  ariaLabel?: (afghan: string, market: string, unit: string | null) => string
 }) {
   const lo = Math.min(afghan, market)
   const hi = Math.max(afghan, market)
@@ -41,16 +46,17 @@ export default function PriceComparison({
   const cheaper = afghan < market
   const tone = cheaper ? 'text-green' : afghan > market ? 'text-danger' : 'text-ink'
   const segment = cheaper ? 'bg-score-high' : 'bg-score-low'
-  const per = unit ? <span className="text-[13px] font-normal"> /{unit}</span> : null
+  const per = unit ? <span className="text-[13px] font-normal"> /<bdi>{unit}</bdi></span> : null
 
   return (
-    <figure className="relative h-[184px] mx-3 mt-2 mb-0" aria-label={`Afghanistan ${money(afghan, step)}${unit ? ` per ${unit}` : ''}; market average ${money(market, step)}`}>
+    // A price scale reads left to right (low to high) in every language
+    <figure dir="ltr" className="relative h-[184px] mx-3 mt-2 mb-0" aria-label={ariaLabel(money(afghan, step), money(market, step), unit)}>
       <div className="absolute inset-x-0 top-[70px] h-1 bg-line" />
       <div className={`absolute top-[70px] h-1 ${segment}`} style={{ left: at(lo), width: `calc(${at(hi)} - ${at(lo)})` }} />
 
       {/* Afghanistan, above the line */}
       <div className={`absolute top-0 -translate-x-1/2 text-center whitespace-nowrap ${tone}`} style={{ left: at(afghan) }}>
-        <div className="text-xs font-semibold tracking-[0.06em] uppercase">Afghanistan</div>
+        <div className="text-xs font-semibold tracking-[0.06em] uppercase">{labels.afghanistan}</div>
         <div className="text-[22px] font-semibold">{money(afghan, step)}{per}</div>
       </div>
       <div
@@ -62,7 +68,7 @@ export default function PriceComparison({
       <div className="absolute top-[58px] w-[3px] h-7 -ml-[1.5px] bg-ink" style={{ left: at(market) }} />
       <div className="absolute top-[94px] -translate-x-1/2 text-center whitespace-nowrap" style={{ left: at(market) }}>
         <div className="text-[22px] font-semibold text-ink">{money(market, step)}{per}</div>
-        <div className="text-xs font-semibold tracking-[0.06em] uppercase text-muted">Market average</div>
+        <div className="text-xs font-semibold tracking-[0.06em] uppercase text-muted">{labels.marketAverage}</div>
       </div>
 
       {/* Scale */}

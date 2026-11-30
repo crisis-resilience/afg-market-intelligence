@@ -40,6 +40,13 @@ body {
 
 :focus-visible { outline: 2px solid var(--color-undp); outline-offset: 2px; }
 
+/* Dari: the website's Arabic-script font (Latin letters and numbers keep IBM
+   Plex), and no letter spacing, which pulls apart the joined letters */
+html[lang="fa-AF"] body,
+html[lang="fa-AF"] .font-sans { font-family: var(--font-noto-arabic), var(--font-plex-sans), system-ui, sans-serif; }
+html[lang="fa-AF"] .font-mono { font-family: var(--font-plex-mono), var(--font-noto-arabic), ui-monospace, monospace; }
+html[lang="fa-AF"] body, html[lang="fa-AF"] body * { letter-spacing: normal; }
+
 /* UNDP Design System 2.0.2 (MIT licence) — primary button with arrow */
 .button-primary {
   display: inline-flex; align-items: center; justify-content: center;
@@ -53,10 +60,15 @@ body {
 .button-primary:hover { background-color: var(--color-red-light); color: #FFFFFF; }
 .button-primary:focus-visible { box-shadow: 0 0 4px var(--color-undp-dark); outline: 0; }
 .button-primary.button-arrow::after {
-  content: ""; width: 13px; height: 20px; margin-left: 12px; transition: transform .2s ease;
+  content: ""; width: 13px; height: 20px; margin-inline-start: 12px; transition: transform .2s ease;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='20' viewBox='0 0 13 20' fill='none'%3E%3Cpath d='M1 1L11 9.99781L1 19' stroke='%23232E3D' stroke-width='2'/%3E%3C/svg%3E") no-repeat left center;
 }
 .button-primary.button-arrow:hover::after { transform: translate(70%, 0); }
+/* Right to left (Dari): the arrow points left and moves left */
+/* Icons that point along the reading direction (arrows, chevrons, "?") */
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+[dir="rtl"] .button-primary.button-arrow::after { transform: scaleX(-1); }
+[dir="rtl"] .button-primary.button-arrow:hover::after { transform: translate(-70%, 0) scaleX(-1); }
 
 /* Text on the photo banners */
 .on-photo { text-shadow: 0 1px 8px rgba(0, 0, 0, .45); }
