@@ -6,6 +6,9 @@ import {
   SCORE_DIMENSIONS, factorWeights, isDefaultImportance, opportunityScore, parseImportance, withImportance,
 } from '@/lib/scoring'
 import ScoreBar from '@/components/ScoreBar'
+import { countryName } from '@/lib/countries'
+import { HTML_LANG, factorText, getDictionary, isLocale, type Dictionary } from '@/lib/i18n'
+import type { ProfileNames } from '@/lib/dictionaries/en'
 import NextSteps, { ExternalLink } from '@/components/NextSteps'
 import InfoTooltip from '@/components/InfoTooltip'
 import { HelpHeading, HelpPanel, HOW_TO_READ_ID } from '@/components/HelpBox'
@@ -15,14 +18,6 @@ import {
   BarrierIcon, BarsIcon, DocumentIcon, ExportIcon, GlobeIcon, PodiumIcon, PriceTagIcon,
   ShareRing, ShieldIcon, TrendIcon, TruckIcon, WalletIcon,
 } from '@/components/ProfileIcons'
-
-// Display label per config.NATIVE_UNIT_PRICE_BASES value (falls back to the
-// raw basis string for anything not listed, e.g. a future addition there).
-const PRICE_BASIS_LABELS: Record<string, string> = {
-  kg: 'kg',
-  'm²': 'm²',
-  u: 'piece',
-}
 
 // The tariff card is flagged "Main barrier" when the tariff factor scores
 // this low on the 0–100 scale, i.e. it is pulling the opportunity score down.
@@ -35,9 +30,12 @@ const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${nam
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export default async function MarketProfilePage(
-  props: PageProps<'/discover/[hs_code]/markets/[market_code]'>,
+  props: PageProps<'/[lang]/discover/[hs_code]/markets/[market_code]'>,
 ) {
-  const { hs_code, market_code } = await props.params
+  const { lang, hs_code, market_code } = await props.params
+  if (!isLocale(lang)) notFound()
+  const dict = getDictionary(lang)
+  const t = dict.profile
   const profile = await getMarketProfile(hs_code, market_code)
   if (!profile) notFound()
 
@@ -48,15 +46,27 @@ export default async function MarketProfilePage(
   const weights = factorWeights(profile.score_breakdown, importance)
   const compareHref = withImportance(`/discover/${hs_code}`, importance)
 
-  // `name` is the bare country name for titles and the breadcrumb; `market`
-  // reads mid-sentence ("the United Kingdom"), `Market` starts a sentence.
-  const name = profile.market_name ?? market_code
-  const market = profile.market_name_in_text ?? name
-  const Market = capitalise(market)
-  const markets = possessive(market)
-  const Markets = capitalise(markets)
-  const productName = profile.product_name ?? `HS ${hs_code}`
-  const product = profile.product_name?.toLowerCase() ?? 'this product'
+  // `name` is the bare country name for titles and the breadcrumb. In
+  // English, `market` reads mid-sentence ("the United Kingdom"), `Market`
+  // starts a sentence, `markets` is the possessive; Dari uses the plain name.
+  const englishName = profile.market_name ?? market_code
+  const name = countryName(HTML_LANG[lang], market_code, englishName)
+  const englishProduct = profile.product_name
+  const productName = englishProduct ? (dict.productNames[englishProduct] ?? englishProduct) : `HS ${hs_code}`
+  let c: ProfileNames
+  if (lang === 'en') {
+    const market = profile.market_name_in_text ?? name
+    c = {
+      market,
+      Market: capitalise(market),
+      markets: possessive(market),
+      Markets: capitalise(possessive(market)),
+      product: englishProduct?.toLowerCase() ?? 'this product',
+    }
+  } else {
+    const product = englishProduct ? (dict.productNames[englishProduct] ?? englishProduct) : `HS ${hs_code}`
+    c = { market: name, Market: name, markets: name, Markets: name, product }
+  }
   const year = profile.computed_for_year
   const trade = profile.trade
   const ctx = profile.context
@@ -76,8 +86,8 @@ export default async function MarketProfilePage(
   // Shown on the "Where Afghanistan stands" cards when Afghanistan has no
   // exports here in the year shown, instead of a bare dash.
   const noAfgExports =
-    (tradeYear != null ? `No Afghan exports to ${market} recorded in ${tradeYear}` : `No Afghan exports to ${market} on record`) +
-    (showAfgLastExport ? ` · last exported ${trade.afg_last_export_year}: ${formatUSD(trade.afg_last_export_value_usd)}` : '')
+    t.noAfghanExports(c, tradeYear) +
+    (showAfgLastExport ? t.lastExported(trade.afg_last_export_year!, formatUSD(trade.afg_last_export_value_usd)) : '')
 
   const growthPeriod =
     trade?.growth.first_year != null && trade.growth.last_year != null
@@ -85,12 +95,18 @@ export default async function MarketProfilePage(
       : null
 
   const price = trade?.price
-  const unit = price?.price_basis ? (PRICE_BASIS_LABELS[price.price_basis] ?? price.price_basis) : null
+  const unit = price?.price_basis ? (t.units[price.price_basis] ?? price.price_basis) : null
   const hasPriceComparison = price?.unit_price_usd != null && price.market_avg_price_usd != null
   const gap = price?.price_vs_market_pct ?? null
 
   const tariffScore = profile.score_breakdown.tariff
   const tariffIsBarrier = tariffScore != null && tariffScore < MAIN_BARRIER_BELOW
+
+  // The year labels on the cards, in the reader's language
+  const yearNote = (y: number | null | undefined) => <YearNote year={y} current={year} t={t} />
+  const levelText = level ? ` · ${t.level[level]}` : ''
+  const hasSteps = profile.next_steps.length > 0
+  const [gapBefore, gapWord, gapAfter] = t.priceGapSentence(c, gap == null || gap === 0 ? 'same' : gap < 0 ? 'below' : 'above')
 
   return (
     <>
@@ -98,12 +114,12 @@ export default async function MarketProfilePage(
 
       {/* ── Title on the photo ─────────────────────────────────────────────── */}
       <section className="relative overflow-hidden bg-ink min-h-[600px] pb-[330px]">
-        <PortPhoto alt="Shipping containers stacked at a port" />
+        <PortPhoto alt={t.photoAlt} />
         <div className="relative mx-auto max-w-[1440px] px-5 sm:px-10 xl:px-16 pt-14 flex flex-col md:flex-row md:items-start justify-between gap-8 md:gap-12">
           <div className="flex flex-col gap-3 max-w-[760px]">
             <Breadcrumb
               trail={[
-                { label: 'Find your market', href: '/' },
+                { label: dict.chrome.findYourMarket, href: '/' },
                 { label: productName, href: compareHref },
                 { label: name },
               ]}
@@ -112,49 +128,19 @@ export default async function MarketProfilePage(
               {name}
             </h1>
             <p className="on-photo text-lg leading-[1.5] text-white m-0">
-              {productName} · <span className="font-mono text-base">HS {hs_code}</span>
+              {productName} · <bdi className="font-mono text-base">HS {hs_code}</bdi>
             </p>
             {/* Opens as a side panel over the page; card 1 of the next steps opens it too */}
-            <HelpPanel id={HOW_TO_READ_ID} title="How to read this page">
-              <p className="m-0">
-                This page has {profile.next_steps.length > 0 ? 'six' : 'five'} sections that take you from how
-                promising {market} is for {product}, through price, market conditions{profile.next_steps.length > 0 ? ' and what to do next' : ''},
-                to what drives the score and who you will compete with. Click a title to go straight to that section.
-              </p>
+            <HelpPanel id={HOW_TO_READ_ID} title={t.howToRead}>
+              <p className="m-0">{t.helpIntro(c, hasSteps)}</p>
               {/* One line per section; each heading jumps to its section */}
               {[
-                {
-                  id: 'attractive',
-                  title: `How attractive is ${markets} market?`,
-                  text: `This section shows the market size, Afghan export growth, Afghanistan’s market share and supplier rank, which tell you how big the demand for ${product} is, whether it is growing, and how well Afghan products already sell there.`,
-                },
-                {
-                  id: 'price',
-                  title: 'Is Afghanistan’s price competitive?',
-                  text: `Here you can compare the Afghan price with what ${market} pays its other suppliers, to see whether you can compete on price.`,
-                },
-                {
-                  id: 'access',
-                  title: `Market overview of ${market}`,
-                  text: `This part looks at the import tariff, logistics, regulatory quality, political stability and income level of ${market}, which tell you how easy and safe it is to sell and ship there.`,
-                },
-                ...(profile.next_steps.length > 0
-                  ? [{
-                      id: 'next-steps',
-                      title: 'Recommended next steps',
-                      text: 'Follow this step-by-step plan, from research and rules to documents and customs, to know what to do next to start exporting.',
-                    }]
-                  : []),
-                {
-                  id: 'why',
-                  title: 'Why this score?',
-                  text: `Here you will see the eight factors behind the opportunity score and how each one scored for ${market}, which explains why this market ranks where it does.`,
-                },
-                {
-                  id: 'competitors',
-                  title: 'Top competitors in this market',
-                  text: `Find out which countries sell the most of this product in ${market} and how big their share is, so you know who you will compete with.`,
-                },
+                { id: 'attractive', title: t.attractiveTitle(c), text: t.helpAttractive(c) },
+                { id: 'price', title: t.priceTitle, text: t.helpPrice(c) },
+                { id: 'access', title: t.accessTitle(c), text: t.helpAccess(c) },
+                ...(hasSteps ? [{ id: 'next-steps', title: t.nextStepsTitle, text: t.helpNextSteps }] : []),
+                { id: 'why', title: t.whyTitle, text: t.helpWhy(c) },
+                { id: 'competitors', title: t.competitorsTitle, text: t.helpCompetitors(c) },
               ].map((s, i) => (
                 <div key={s.id} className="flex flex-col gap-1">
                   <HelpHeading>
@@ -166,25 +152,19 @@ export default async function MarketProfilePage(
                 </div>
               ))}
               <details className="group/notes mt-1 border-t border-soft pt-2.5">
-                <summary className="cursor-pointer text-[13px] font-medium text-undp">Notes</summary>
-                <ul className="list-disc m-0 mt-2 pl-5 flex flex-col gap-1.5 text-[13.5px] text-muted">
-                  <li>
-                    The tariff in the market overview is an average from older data (WITS). The duty you will actually pay is
-                    in card 2 of the next steps.
-                  </li>
-                  <li>
-                    Competitor details are only available for the 10 largest import markets of each product. For other
-                    countries, that section shows a short note instead.
-                  </li>
+                <summary className="cursor-pointer text-[13px] font-medium text-undp">{t.notes}</summary>
+                <ul className="list-disc m-0 mt-2 ps-5 flex flex-col gap-1.5 text-[13.5px] text-muted">
+                  <li>{t.noteTariff}</li>
+                  <li>{t.noteCompetitors}</li>
                 </ul>
               </details>
             </HelpPanel>
           </div>
-          <div className={`self-start shrink-0 flex flex-col gap-2 bg-[rgba(35,46,61,.7)] border-l-4 ${level ? SCORE_ACCENT[level] : 'border-grey'} px-[22px] pt-4 pb-[18px]`}>
-            <span className="text-xs font-semibold tracking-[0.08em] uppercase text-white/80">Opportunity score</span>
+          <div className={`self-start shrink-0 flex flex-col gap-2 bg-[rgba(35,46,61,.7)] border-s-4 ${level ? SCORE_ACCENT[level] : 'border-grey'} px-[22px] pt-4 pb-[18px]`}>
+            <span className="text-xs font-semibold tracking-[0.08em] uppercase text-white/80">{t.opportunityScore}</span>
             <span className="flex items-baseline gap-2">
               <span className="text-5xl font-semibold leading-none text-white">{formatScore(score)}</span>
-              <span className="text-sm text-white/80">/ 100{level ? ` · ${level}` : ''}</span>
+              <span className="text-sm text-white/80">{t.scoreOutOf}{levelText}</span>
             </span>
           </div>
         </div>
@@ -195,81 +175,67 @@ export default async function MarketProfilePage(
         <section className="relative -mt-[290px] pt-2 pb-14" aria-labelledby="attractive">
           <div className="border-t-[3px] border-white/70 pt-[22px]">
             <h2 id="attractive" className="on-photo-strong text-[28px] font-semibold tracking-[-0.02em] m-0 text-white">
-              How attractive is {markets} market?
+              {t.attractiveTitle(c)}
             </h2>
-            <p className="on-photo text-base leading-[1.5] text-white mt-2 mb-0 max-w-[760px]">
-              How much {market} buys, how fast its demand is growing, and how Afghanistan already performs there.
-            </p>
+            <p className="on-photo text-base leading-[1.5] text-white mt-2 mb-0 max-w-[760px]">{t.attractiveLead(c)}</p>
 
-            <GroupLabel onPhoto>{Market} as a buyer</GroupLabel>
+            <GroupLabel onPhoto>{t.asBuyer(c)}</GroupLabel>
             <CardGrid cols={3}>
               <StatCard
-                label="Market size"
-                info={`Total value of ${product} that ${market} imported from all countries (UN Comtrade).`}
+                label={t.marketSize}
+                info={t.marketSizeInfo(c)}
                 icon={<GlobeIcon />}
                 value={formatUSD(trade?.global_market_size_usd)}
-                description={`${Markets} total imports of ${product} from all countries`}
-                footer={<YearNote year={tradeYear} current={year} />}
+                description={t.marketSizeText(c)}
+                footer={yearNote(tradeYear)}
               />
               <StatCard
                 // Growth here is of Afghanistan's own exports to this market,
                 // not the market's total imports (docs/INDICATOR_INVENTORY.xlsx:
                 // cagr_pct, score_market_growth). Empty when Afghanistan exported
                 // here in fewer than two years.
-                label="Afghan export growth"
-                info={`Average yearly growth (CAGR) of Afghanistan's exports of ${product} to ${market} over the period shown. Feeds the "Market growth" part of the score.`}
+                label={t.growth}
+                info={t.growthInfo(c)}
                 icon={<TrendIcon />}
                 value={formatPct(trade?.growth.cagr_pct)}
-                description={
-                  trade?.growth.cagr_pct == null
-                    ? `Not enough years of Afghan export data for ${market} to calculate growth`
-                    : `Average yearly growth of Afghanistan's exports to ${market}${growthPeriod ? `, ${growthPeriod}` : ''}`
-                }
+                description={trade?.growth.cagr_pct == null ? t.growthNone(c) : t.growthText(c, growthPeriod)}
                 footer={growthPeriod && <span className="text-xs text-muted">{growthPeriod}</span>}
               />
               <StatCard
-                label="Year-on-year"
-                info={`Change in Afghanistan's exports of ${product} to ${market} compared with the year before.`}
+                label={t.yoy}
+                info={t.yoyInfo(c)}
                 icon={<BarsIcon />}
                 value={formatPct(trade?.growth.yoy_growth_pct)}
-                description={
-                  trade?.growth.yoy_growth_pct == null
-                    ? `Not enough years of Afghan export data for ${market} to compare`
-                    : `Change in Afghanistan's exports to ${market} compared with the year before`
-                }
-                footer={<YearNote year={trade?.growth.last_year ?? null} current={year} />}
+                description={trade?.growth.yoy_growth_pct == null ? t.yoyNone(c) : t.yoyText(c)}
+                footer={yearNote(trade?.growth.last_year ?? null)}
               />
             </CardGrid>
 
-            <GroupLabel>Where Afghanistan stands</GroupLabel>
+            <GroupLabel>{t.whereAfghanistanStands}</GroupLabel>
             <CardGrid cols={3}>
               <StatCard
-                label="Afghan exports"
-                info={`Value of ${product} Afghanistan sold to ${market}, as reported by ${market} (mirror statistics).`}
+                label={t.afghanExports}
+                info={t.afghanExportsInfo(c)}
                 icon={<ExportIcon />}
                 value={formatUSD(trade?.afg_export_value_usd)}
-                description={
-                  trade?.afg_export_value_usd == null ? noAfgExports : `Value of ${product} Afghanistan sold to ${market}`
-                }
-                footer={<YearNote year={tradeYear} current={year} />}
+                description={trade?.afg_export_value_usd == null ? noAfgExports : t.afghanExportsText(c)}
+                footer={yearNote(tradeYear)}
               />
               <StatCard
-                label="Market share"
-                info={`Afghanistan’s share of ${markets} total imports of ${product}.`}
+                label={t.marketShare}
+                info={t.marketShareInfo(c)}
                 icon={<ShareRing pct={trade?.market_share_pct ?? null} />}
                 value={formatPct(trade?.market_share_pct, 2, false)}
-                description={trade?.market_share_pct == null ? noAfgExports : `of ${markets} imports come from Afghanistan`}
-                footer={<YearNote year={tradeYear} current={year} />}
+                description={trade?.market_share_pct == null ? noAfgExports : t.marketShareText(c)}
+                footer={yearNote(tradeYear)}
               />
               <StatCard
-                label="Supplier rank"
-                info={`Afghanistan’s position among all countries supplying ${product} to ${market}, ranked by export value.`}
+                label={t.supplierRank}
+                info={t.supplierRankInfo(c)}
                 icon={<PodiumIcon />}
                 value={trade?.afg_supplier_rank != null ? `#${trade.afg_supplier_rank}` : '—'}
-                description={
-                  trade?.afg_supplier_rank == null ? noAfgExports : `Afghanistan’s position among all countries supplying ${market}`
-                }
-                footer={<YearNote year={tradeYear} current={year} />}
+                description={trade?.afg_supplier_rank == null ? noAfgExports : t.supplierRankText(c)}
+                footer={yearNote(tradeYear)}
               />
             </CardGrid>
           </div>
@@ -278,36 +244,33 @@ export default async function MarketProfilePage(
 
       <Band tone="white">
         {/* ── Price ─────────────────────────────────────────────────────────── */}
-        <Section
-          id="price"
-          title="Is Afghanistan’s price competitive?"
-          lead={`Afghanistan’s average unit price compared with what ${market} pays on average for the same product.`}
-        >
+        <Section id="price" title={t.priceTitle} lead={t.priceLead(c)}>
           <div className={`mt-6 bg-white border border-line grid grid-cols-1 ${hasPriceComparison ? 'lg:grid-cols-[320px_1fr]' : ''}`}>
-            <div className={`p-7 flex flex-col gap-2.5 ${hasPriceComparison ? 'border-b lg:border-b-0 lg:border-r border-line' : ''}`}>
-              <CardHead label="Price gap" info={`How far Afghanistan’s average unit price is from the average ${market} pays all its suppliers. Negative means cheaper.`} icon={<PriceTagIcon />} />
+            <div className={`p-7 flex flex-col gap-2.5 ${hasPriceComparison ? 'border-b lg:border-b-0 lg:border-e border-line' : ''}`}>
+              <CardHead label={t.priceGap} info={t.priceGapInfo(c)} icon={<PriceTagIcon />} />
               <div className={`text-4xl font-semibold tracking-[-0.02em] leading-none ${gap == null ? 'text-muted' : gap < 0 ? 'text-green' : gap > 0 ? 'text-danger' : 'text-ink'}`}>
-                {gap == null ? '—' : formatPct(gap).replace('-', '−')}
+                <bdi dir="ltr">{gap == null ? '—' : formatPct(gap).replace('-', '−')}</bdi>
               </div>
               {gap != null ? (
                 <p className="text-sm leading-[1.45] text-muted m-0">
-                  Afghanistan’s unit price is{' '}
-                  <strong className={`font-semibold ${gap < 0 ? 'text-green' : gap > 0 ? 'text-danger' : 'text-ink'}`}>
-                    {gap < 0 ? 'below' : gap > 0 ? 'above' : 'in line with'}
-                  </strong>{' '}
-                  the average price {market} pays its suppliers.
+                  {gapBefore}
+                  <strong className={`font-semibold ${gap < 0 ? 'text-green' : gap > 0 ? 'text-danger' : 'text-ink'}`}>{gapWord}</strong>
+                  {gapAfter}
                 </p>
               ) : (
-                <p className="text-sm leading-[1.45] text-muted m-0">
-                  Afghanistan or its competitors didn&apos;t report a comparable unit price for this market, so price
-                  competitiveness isn&apos;t factored into the opportunity score here (treated as neutral).
-                </p>
+                <p className="text-sm leading-[1.45] text-muted m-0">{t.priceNone}</p>
               )}
-              <div className="mt-auto pt-1"><YearNote year={tradeYear} current={year} /></div>
+              <div className="mt-auto pt-1">{yearNote(tradeYear)}</div>
             </div>
             {hasPriceComparison && (
               <div className="px-6 sm:px-10 pt-6 pb-[18px] overflow-hidden">
-                <PriceComparison afghan={price.unit_price_usd!} market={price.market_avg_price_usd!} unit={unit} />
+                <PriceComparison
+                  afghan={price.unit_price_usd!}
+                  market={price.market_avg_price_usd!}
+                  unit={unit}
+                  labels={{ afghanistan: t.chartAfghanistan, marketAverage: t.chartMarketAverage }}
+                  ariaLabel={t.chartLabel}
+                />
               </div>
             )}
           </div>
@@ -316,91 +279,83 @@ export default async function MarketProfilePage(
 
       <Band tone="blue">
         {/* ── Access ────────────────────────────────────────────────────────── */}
-        <Section
-          id="access"
-          title={`Market overview of ${market}`}
-          lead={`The costs and conditions an Afghan exporter faces when entering ${market}.`}
-        >
+        <Section id="access" title={t.accessTitle(c)} lead={t.accessLead(c)}>
           <div className="h-6" />
           <CardGrid cols={5}>
             <StatCard
-              label="Tariff"
-              info={`Import duty ${market} applies to ${product} (${ctx.tariff_indicator ?? 'MFN'} rate, from WITS). Lower is better.`}
+              label={t.tariff}
+              info={t.tariffInfo(c, ctx.tariff_indicator ?? 'MFN')}
               icon={<BarrierIcon />}
               value={ctx.tariff_rate_pct != null ? `${ctx.tariff_rate_pct.toFixed(1)}%` : '—'}
               valueClass={tariffIsBarrier ? 'text-danger' : undefined}
-              description={
-                ctx.tariff_rate_pct != null
-                  ? `Import duty ${market} charges on this product (${ctx.tariff_indicator ?? 'MFN'} rate)`
-                  : 'No tariff rate reported for this product'
-              }
+              description={ctx.tariff_rate_pct != null ? t.tariffText(c, ctx.tariff_indicator ?? 'MFN') : t.tariffNone}
               footer={
                 <>
                   {tariffIsBarrier && (
                     <span className="self-start text-[11.5px] font-semibold tracking-[0.04em] uppercase text-white bg-danger px-2 py-[3px]">
-                      Main barrier
+                      {t.mainBarrier}
                     </span>
                   )}
                   {/* Rates of 30% and above fill the bar */}
                   {ctx.tariff_rate_pct != null && (
                     <Meter pct={(ctx.tariff_rate_pct / 30) * 100} className={tariffIsBarrier ? 'bg-danger' : 'bg-undp'} />
                   )}
-                  <YearNote year={ctx.tariff_year} current={year} />
+                  {yearNote(ctx.tariff_year)}
                 </>
               }
             />
             <StatCard
-              label="Logistics"
-              info="World Bank Logistics Performance Index (1–5): quality of trade and transport infrastructure, customs and shipment reliability."
+              label={t.logistics}
+              info={t.logisticsInfo}
               icon={<TruckIcon />}
               value={ctx.lpi_score != null ? ctx.lpi_score.toFixed(2) : '—'}
               outOf={ctx.lpi_score != null ? '5' : undefined}
-              description="World Bank Logistics Performance Index"
+              description={t.logisticsText}
               footer={
                 <>
                   {ctx.lpi_score != null && <SegmentMeter value={ctx.lpi_score} segments={5} />}
-                  <YearNote year={ctx.lpi_score_year} current={year} />
+                  {yearNote(ctx.lpi_score_year)}
                 </>
               }
             />
             <StatCard
-              label="Regulatory quality"
-              info="World Bank Worldwide Governance Indicator, on a 0–100 scale: how well government policies and rules support private business."
+              label={t.regulatory}
+              info={t.regulatoryInfo}
               icon={<DocumentIcon />}
               value={ctx.regulatory_quality != null ? ctx.regulatory_quality.toFixed(0) : '—'}
               outOf={ctx.regulatory_quality != null ? '100' : undefined}
-              description="How well rules support private business"
+              description={t.regulatoryText}
               footer={
                 <>
                   {ctx.regulatory_quality != null && <Meter pct={ctx.regulatory_quality} />}
-                  <YearNote year={ctx.regulatory_quality_year} current={year} />
+                  {yearNote(ctx.regulatory_quality_year)}
                 </>
               }
             />
             <StatCard
-              label="Political stability"
-              info="World Bank Worldwide Governance Indicator, on a 0–100 scale: how unlikely political instability or violence is. Higher means more stable."
+              label={t.stability}
+              info={t.stabilityInfo}
               icon={<ShieldIcon />}
               value={ctx.political_stability != null ? ctx.political_stability.toFixed(0) : '—'}
               outOf={ctx.political_stability != null ? '100' : undefined}
-              description="Stability, and the risk of disruption from unrest — higher is more stable"
+              description={t.stabilityText}
               footer={
                 <>
                   {ctx.political_stability != null && <Meter pct={ctx.political_stability} />}
-                  <YearNote year={ctx.political_stability_year} current={year} />
+                  {yearNote(ctx.political_stability_year)}
                 </>
               }
             />
             <StatCard
-              label="Income level"
-              info="GDP per person in US dollars (World Bank) — a rough guide to buying power."
+              label={t.income}
+              info={t.incomeInfo}
               icon={<WalletIcon />}
               value={
                 ctx.gdp_per_capita_usd != null
                   ? `$${Math.round(ctx.gdp_per_capita_usd).toLocaleString('en-US')}`
                   : '—'
               }
-              description="GDP per person — a guide to buying power"
+              description={t.incomeText}
             />
           </CardGrid>
         </Section>
@@ -408,18 +363,20 @@ export default async function MarketProfilePage(
 
       {/* ── Recommended next steps (playbook: backend/playbook/next_steps.yaml) ──
           Full-width band on a UNDP frosted background, so the page's most
-          practical part stands apart from the grey sections around it. */}
-      {profile.next_steps.length > 0 && (
+          practical part stands apart from the grey sections around it. The
+          steps themselves are English only for now: in other languages they
+          are marked as English and laid out left to right. */}
+      {hasSteps && (
         <div className="frosted-background">
           <Image src="/images/frosted-kabul.jpg" alt="" aria-hidden fill sizes="100vw" />
           <div className="mx-auto max-w-[1440px] px-5 sm:px-10 xl:px-16 pt-12 pb-6">
             <Section
               id="next-steps"
-              title="Recommended next steps"
-              lead={`What to do to export ${product} to ${market}, step by step, with links to the details.`}
+              title={t.nextStepsTitle}
+              lead={t.nextStepsLead(c)}
               aside={
                 (profile.next_steps_more || profile.next_steps_disclaimer) && (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-2" lang="en" dir="ltr">
                     {profile.next_steps_more && (
                       <p className="m-0">
                         <ExternalLink link={profile.next_steps_more} strong />
@@ -432,7 +389,7 @@ export default async function MarketProfilePage(
                 )
               }
             >
-              <div className="mt-6">
+              <div className="mt-6" lang="en" dir="ltr">
                 <NextSteps steps={profile.next_steps} />
               </div>
             </Section>
@@ -442,28 +399,20 @@ export default async function MarketProfilePage(
 
       <Band tone="white">
         {/* ── Why this score ────────────────────────────────────────────────── */}
-        <Section
-          id="why"
-          title="Why this score?"
-          lead={
-            isDefaultImportance(importance)
-              ? 'The opportunity score combines eight factors, all counting equally. The share each one has in this score is shown on the right.'
-              : 'The opportunity score combines eight factors, weighted by the importance you chose on the Compare markets page. The share each one has in this score is shown on the right.'
-          }
-        >
+        <Section id="why" title={t.whyTitle} lead={isDefaultImportance(importance) ? t.whyLeadDefault : t.whyLeadCustom}>
           <div className="mt-5 bg-white border border-line px-5 sm:px-7 pt-1 pb-2">
             <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1 py-[18px] border-b border-line">
-              <span className="text-xs font-semibold tracking-[0.08em] uppercase text-muted">Opportunity score</span>
+              <span className="text-xs font-semibold tracking-[0.08em] uppercase text-muted">{t.opportunityScore}</span>
               <span className={`text-[30px] font-semibold ${scoreColor(score)}`}>{formatScore(score)}</span>
-              <span className="text-sm text-muted">out of 100{level ? ` · ${level}` : ''}</span>
+              <span className="text-sm text-muted">{t.outOf100}{levelText}</span>
             </div>
             <div className="pt-5 pb-4">
-              <h3 className="text-xs font-semibold tracking-[0.08em] uppercase text-muted m-0">All 8 factors</h3>
+              <h3 className="text-xs font-semibold tracking-[0.08em] uppercase text-muted m-0">{t.allFactors}</h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-3 pt-4">
                 {SCORE_DIMENSIONS.map((dim) => (
                   <ScoreBar
                     key={dim.key}
-                    label={dim.label}
+                    label={factorText(dict, dim.key, dim).label}
                     labelWidth={170}
                     score={profile.score_breakdown[dim.key]}
                     // 0 for a factor that was ignored or has no data here
@@ -482,39 +431,41 @@ export default async function MarketProfilePage(
       <Band tone="grey">
         {/* ── Competitors ───────────────────────────────────────────────────── */}
         <div id="competitors" className="pt-2 pb-16">
-        <Panel title="Top competitors in this market">
+        <Panel title={t.competitorsTitle}>
           {/* The ETL stores competitor lists only for each product's largest
               import markets (config.TOP_N_MARKETS); say so rather than hide
               the section, which read like missing data. */}
           {profile.competitors.length === 0 ? (
-            <p className="text-sm text-muted m-0">
-              Competitor details are available for the 10 largest import markets for this product.
-            </p>
+            <p className="text-sm text-muted m-0">{t.competitorsOnlyTop}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
-                    <th className="text-left pr-4 pb-2.5 text-[12.5px] font-semibold text-muted border-b border-line">Supplier</th>
-                    <th className="text-right pr-4 pb-2.5 text-[12.5px] font-semibold text-muted border-b border-line">Export value</th>
-                    <th className="text-right pb-2.5 text-[12.5px] font-semibold text-muted border-b border-line">Market share</th>
+                    <th className="text-start pe-4 pb-2.5 text-[12.5px] font-semibold text-muted border-b border-line">{t.supplier}</th>
+                    <th className="text-end pe-4 pb-2.5 text-[12.5px] font-semibold text-muted border-b border-line">{t.exportValue}</th>
+                    <th className="text-end pb-2.5 text-[12.5px] font-semibold text-muted border-b border-line">{t.marketShare}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {profile.competitors.map((c) => (
-                    <tr key={c.supplier_code}>
-                      <td className="py-[11px] pr-4 border-b border-soft font-semibold">{c.supplier_name}</td>
-                      <td className="py-[11px] pr-4 border-b border-soft text-right font-mono text-muted">{formatUSD(c.trade_value_usd)}</td>
+                  {profile.competitors.map((comp) => (
+                    <tr key={comp.supplier_code}>
+                      <td className="py-[11px] pe-4 border-b border-soft font-semibold">
+                        {countryName(HTML_LANG[lang], comp.supplier_code, comp.supplier_name)}
+                      </td>
+                      <td className="py-[11px] pe-4 border-b border-soft text-end font-mono text-muted">
+                        <bdi dir="ltr">{formatUSD(comp.trade_value_usd)}</bdi>
+                      </td>
                       <td className="py-[11px] border-b border-soft">
-                        {c.market_share_pct != null ? (
+                        {comp.market_share_pct != null ? (
                           <div className="flex items-center justify-end gap-2.5">
                             <div className="hidden sm:block w-[90px] h-1.5 bg-soft rounded-full overflow-hidden">
-                              <div className="h-full bg-undp rounded-full" style={{ width: `${Math.min(100, c.market_share_pct)}%` }} />
+                              <div className="h-full bg-undp rounded-full" style={{ width: `${Math.min(100, comp.market_share_pct)}%` }} />
                             </div>
-                            <span className="w-12 text-right font-mono text-muted">{c.market_share_pct.toFixed(1)}%</span>
+                            <span className="w-12 text-end font-mono text-muted"><bdi dir="ltr">{comp.market_share_pct.toFixed(1)}%</bdi></span>
                           </div>
                         ) : (
-                          <span className="block text-right text-muted">—</span>
+                          <span className="block text-end text-muted">—</span>
                         )}
                       </td>
                     </tr>
@@ -617,9 +568,12 @@ function StatCard({
   return (
     <div className="bg-white px-7 pt-[26px] pb-6 flex flex-col gap-2.5 min-h-[176px]">
       <CardHead label={label} info={info} icon={icon} />
+      {/* Numbers stay left to right ("+12.3%", "4.21 / 5") in Dari too */}
       <div className={`text-4xl font-semibold tracking-[-0.02em] leading-none ${value === '—' ? 'text-muted' : (valueClass ?? 'text-undp')}`}>
-        {value}
-        {outOf && <span className="text-lg font-medium text-muted"> / {outOf}</span>}
+        <bdi dir="ltr">
+          {value}
+          {outOf && <span className="text-lg font-medium text-muted"> / {outOf}</span>}
+        </bdi>
       </div>
       <p className="text-sm leading-[1.45] text-muted m-0">{description}</p>
       {footer && <div className="mt-auto flex flex-col gap-2.5">{footer}</div>}
@@ -628,12 +582,12 @@ function StatCard({
 }
 
 /** The data year, or an amber warning when it is older than the year scored. */
-function YearNote({ year, current }: { year: number | null | undefined; current: number | null }) {
+function YearNote({ year, current, t }: { year: number | null | undefined; current: number | null; t: Dictionary['profile'] }) {
   if (year == null) return null
   if (current != null && year !== current) {
     return (
-      <span className="text-xs text-amber" title={`The most recent figure reported is from ${year}, not ${current}.`}>
-        ⚠ {year} data
+      <span className="text-xs text-amber" title={t.yearDataTitle(year, current)}>
+        ⚠ {t.yearData(year)}
       </span>
     )
   }
@@ -653,7 +607,7 @@ function SegmentMeter({ value, segments }: { value: number; segments: number }) 
     <div className="flex gap-[3px]">
       {Array.from({ length: segments }).map((_, i) => (
         <div key={i} className="flex-1 h-2 bg-soft relative overflow-hidden">
-          <div className="absolute inset-y-0 left-0 bg-undp" style={{ width: `${Math.max(0, Math.min(1, value - i)) * 100}%` }} />
+          <div className="absolute inset-y-0 start-0 bg-undp" style={{ width: `${Math.max(0, Math.min(1, value - i)) * 100}%` }} />
         </div>
       ))}
     </div>

@@ -4,19 +4,17 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type { MarketOpportunity, ScoreBreakdown } from '@/lib/types'
 import { formatPct } from '@/lib/utils'
+import { countryName } from '@/lib/countries'
+import { HTML_LANG, factorText } from '@/lib/i18n'
 import {
   SCORE_DIMENSIONS, defaultImportance, importanceParam, opportunityScore, withImportance, type Importance,
 } from '@/lib/scoring'
 import ScoreBadge from './ScoreBadge'
 import ScoreBar from './ScoreBar'
 import WeightsPanel from './WeightsPanel'
+import { useLang } from './LangProvider'
 
-const MIN_SCORE_OPTIONS = [
-  { label: 'All markets', value: undefined },
-  { label: 'Score ≥ 40', value: 40 },
-  { label: 'Score ≥ 60', value: 60 },
-  { label: 'Score ≥ 70', value: 70 },
-]
+const MIN_SCORE_OPTIONS = [undefined, 40, 60, 70] as const
 
 interface MarketRankingProps {
   hsCode: string
@@ -35,6 +33,8 @@ interface MarketRankingProps {
  * without a new request or ETL run. The stored opportunity_score isn't used.
  */
 export default function MarketRanking({ hsCode, markets, initialImportance, initialMinScore, photo, heading }: MarketRankingProps) {
+  const { locale, dict, path } = useLang()
+  const t = dict.ranking
   const [importance, setImportance] = useState(initialImportance)
   const [minScore, setMinScore] = useState(initialMinScore)
 
@@ -57,7 +57,11 @@ export default function MarketRanking({ hsCode, markets, initialImportance, init
     if (w) params.set('w', w)
     if (minScore) params.set('min_score', String(minScore))
     const query = params.toString()
-    window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname)
+    if (window.location.search === (query ? `?${query}` : '')) return
+    // Passing Next.js's own history state makes it leave this alone: it treats
+    // any other replaceState as a navigation and re-renders the page, which
+    // (with proxy.ts rewriting English addresses) set this off again forever
+    window.history.replaceState(window.history.state, '', query ? `?${query}` : window.location.pathname)
   }, [importance, minScore])
 
   return (
@@ -71,9 +75,9 @@ export default function MarketRanking({ hsCode, markets, initialImportance, init
             <MinScoreFilter current={minScore} onChange={setMinScore} />
           </div>
           <div className="on-photo pb-4 flex flex-wrap items-center gap-x-[22px] gap-y-2 text-[13px] text-white">
-            <LegendDot className="bg-score-high" label="70+ High" />
-            <LegendDot className="bg-score-mid" label="40–70 Moderate" />
-            <LegendDot className="bg-score-low" label="Under 40 Low" />
+            <LegendDot className="bg-score-high" label={t.legendHigh} />
+            <LegendDot className="bg-score-mid" label={t.legendModerate} />
+            <LegendDot className="bg-score-low" label={t.legendLow} />
           </div>
         </div>
       </section>
@@ -87,11 +91,13 @@ export default function MarketRanking({ hsCode, markets, initialImportance, init
 
         {shown.length === 0 ? (
           <p className="bg-white border border-line rounded-md p-12 text-center text-muted text-[15px] m-0">
-            No markets match your filter. Try lowering the minimum score.
+            {t.noMatch}
           </p>
         ) : (
           <ol className="flex flex-col gap-3.5 list-none m-0 p-0">
-            {shown.map(({ market, score, rank }) => (
+            {shown.map(({ market, score, rank }) => {
+              const name = countryName(HTML_LANG[locale], market.market_code, market.market_name ?? market.market_code)
+              return (
               <li
                 key={market.market_code}
                 className="bg-white border border-line rounded-md px-6 py-[22px] flex flex-col lg:flex-row lg:items-center gap-6 lg:gap-9"
@@ -100,20 +106,20 @@ export default function MarketRanking({ hsCode, markets, initialImportance, init
                     the full figures are on the market profile. */}
                 <div className="lg:w-[300px] shrink-0 flex flex-col gap-4">
                   <div className="flex items-center gap-3.5">
-                    <span className="w-[22px] text-right font-mono text-[22px] font-medium text-grey">{rank}</span>
-                    <h2 className="flex-1 min-w-0 text-[17px] font-semibold m-0 truncate">{market.market_name ?? market.market_code}</h2>
+                    <span className="w-[22px] text-end font-mono text-[22px] font-medium text-grey">{rank}</span>
+                    <h2 className="flex-1 min-w-0 text-[17px] font-semibold m-0 truncate">{name}</h2>
                     <ScoreBadge score={score} />
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-[18px] gap-y-2.5 pl-9 m-0">
+                  <dl className="grid grid-cols-2 gap-x-[18px] gap-y-2.5 ps-9 m-0">
                     <Metric
-                      label="Afghan export growth"
+                      label={t.growth}
                       value={formatPct(market.cagr_pct)}
-                      title="Average yearly growth of Afghanistan's exports of this product to this market, over recent years"
+                      title={t.growthHelp}
                     />
                     <Metric
-                      label="Afghanistan’s share of imports"
+                      label={t.share}
                       value={formatPct(market.market_share_pct, 2, false)}
-                      title="Share of this market's imports of the product that come from Afghanistan"
+                      title={t.shareHelp}
                     />
                   </dl>
                 </div>
@@ -123,7 +129,7 @@ export default function MarketRanking({ hsCode, markets, initialImportance, init
                   {SCORE_DIMENSIONS.map((dim) => (
                     <ScoreBar
                       key={dim.key}
-                      label={dim.short}
+                      label={factorText(dict, dim.key, dim).short}
                       score={market.score_breakdown[dim.key]}
                       displayValue={
                         dim.key === 'tariff' && market.tariff_rate_pct != null
@@ -136,15 +142,16 @@ export default function MarketRanking({ hsCode, markets, initialImportance, init
 
                 <div className="lg:w-[200px] shrink-0 flex lg:justify-end">
                   <Link
-                    href={withImportance(`/discover/${hsCode}/markets/${market.market_code}`, importance)}
+                    href={path(withImportance(`/discover/${hsCode}/markets/${market.market_code}`, importance))}
                     className="button-primary button-arrow"
-                    aria-label={`Full profile: ${market.market_name ?? market.market_code}`}
+                    aria-label={t.fullProfileOf(name)}
                   >
-                    Full profile
+                    {t.fullProfile}
                   </Link>
                 </div>
               </li>
-            ))}
+              )
+            })}
           </ol>
         )}
       </div>
@@ -165,23 +172,27 @@ function Metric({ label, value, title }: { label: string; value: string; title: 
   return (
     <div title={title}>
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="m-0 font-mono text-[13.5px] font-medium text-muted tabular-nums">{value}</dd>
+      {/* Left to right, so "+12.3%" keeps its sign in front in Dari */}
+      <dd className="m-0 font-mono text-[13.5px] font-medium text-muted tabular-nums">
+        <bdi dir="ltr">{value}</bdi>
+      </dd>
     </div>
   )
 }
 
 function MinScoreFilter({ current, onChange }: { current?: number; onChange: (value?: number) => void }) {
+  const t = useLang().dict.ranking
   return (
     <div className="flex flex-col lg:items-end gap-2.5 shrink-0">
-      <span className="on-photo text-xs font-semibold tracking-[0.06em] uppercase text-white">Show</span>
+      <span className="on-photo text-xs font-semibold tracking-[0.06em] uppercase text-white">{t.show}</span>
       <div className="flex flex-wrap gap-2">
-        {MIN_SCORE_OPTIONS.map((opt) => {
-          const isActive = (opt.value ?? 0) === (current ?? 0)
+        {MIN_SCORE_OPTIONS.map((value) => {
+          const isActive = (value ?? 0) === (current ?? 0)
           return (
             <button
-              key={opt.label}
+              key={value ?? 0}
               type="button"
-              onClick={() => onChange(opt.value)}
+              onClick={() => onChange(value)}
               aria-pressed={isActive}
               className={`text-sm px-4 py-2 rounded-full border cursor-pointer ${
                 isActive
@@ -189,7 +200,7 @@ function MinScoreFilter({ current, onChange }: { current?: number; onChange: (va
                   : 'bg-white border-line text-muted hover:border-undp hover:text-undp'
               }`}
             >
-              {opt.label}
+              {value ? t.scoreAtLeast(value) : t.allMarkets}
             </button>
           )
         })}

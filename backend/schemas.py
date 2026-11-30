@@ -35,6 +35,9 @@ class ProductSummary(BaseModel):
     last_year: int | None = None
     total_export_value_usd: float | None = None
     top_market_name: str | None = None
+    # The market's code (UN numeric, as stored), so the app can show the
+    # country's name in the reader's language
+    top_market_code: str | None = None
 
     @field_validator("hs_codes", mode="before")
     @classmethod

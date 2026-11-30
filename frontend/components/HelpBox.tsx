@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLang } from '@/components/LangProvider'
 
 // Short help texts that stay out of the way until the reader asks for them:
 // - HelpBox: folds out in place ("How to use this tool" on the product page).
@@ -33,7 +34,7 @@ export default function HelpBox({ id, title, children }: { id?: string; title: s
         {title}
         <svg
           width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"
-          className="ml-auto transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          className="ms-auto transition-transform group-open:rotate-180 motion-reduce:transition-none"
         >
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -44,6 +45,7 @@ export default function HelpBox({ id, title, children }: { id?: string; title: s
 }
 
 export function HelpPanel({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  const { dict } = useLang()
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -92,7 +94,8 @@ export function HelpPanel({ id, title, children }: { id: string; title: string; 
       if (!target) return
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       target.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
-      history.replaceState(null, '', hash)
+      // Next.js's own state, so it doesn't treat this as a navigation (see MarketRanking)
+      history.replaceState(history.state, '', hash)
     })
   }
 
@@ -105,11 +108,11 @@ export function HelpPanel({ id, title, children }: { id: string; title: string; 
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="w-full max-w-[760px] flex items-center gap-2.5 px-4 py-3 bg-white rounded-[4px] border border-line cursor-pointer text-left text-[15px] font-semibold text-undp hover:border-undp transition-colors"
+        className="w-full max-w-[760px] flex items-center gap-2.5 px-4 py-3 bg-white rounded-[4px] border border-line cursor-pointer text-start text-[15px] font-semibold text-undp hover:border-undp transition-colors"
       >
         <InfoIcon />
         {title}
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true" className="ml-auto">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true" className="ms-auto flip-rtl">
           <path d="m9 6 6 6-6 6" />
         </svg>
       </button>
@@ -122,8 +125,8 @@ export function HelpPanel({ id, title, children }: { id: string; title: string; 
             aria-labelledby={titleId}
             inert={!open}
             onClick={onClick}
-            className={`fixed top-0 right-0 z-[100] h-full w-full max-w-[460px] bg-white text-ink border-l-4 border-undp shadow-[-16px_0_40px_-12px_rgba(35,46,61,.55)] flex flex-col transition-[transform,visibility] duration-300 ease-out motion-reduce:transition-none ${
-              open ? 'translate-x-0 visible' : 'translate-x-full invisible'
+            className={`fixed top-0 end-0 z-[100] h-full w-full max-w-[460px] bg-white text-ink border-s-4 border-undp shadow-[-16px_0_40px_-12px_rgba(35,46,61,.55)] rtl:shadow-[16px_0_40px_-12px_rgba(35,46,61,.55)] flex flex-col transition-[transform,visibility] duration-300 ease-out motion-reduce:transition-none ${
+              open ? 'translate-x-0 visible' : 'translate-x-full rtl:-translate-x-full invisible'
             }`}
           >
             {/* A solid blue header, so the panel reads as separate from the page */}
@@ -134,8 +137,8 @@ export function HelpPanel({ id, title, children }: { id: string; title: string; 
                 ref={closeBtn}
                 type="button"
                 onClick={() => close()}
-                aria-label="Close"
-                className="ml-auto w-9 h-9 -mr-2 flex items-center justify-center rounded-full bg-transparent border-0 cursor-pointer text-white hover:bg-white/15 focus-visible:outline-white"
+                aria-label={dict.common.close}
+                className="ms-auto w-9 h-9 -me-2 flex items-center justify-center rounded-full bg-transparent border-0 cursor-pointer text-white hover:bg-white/15 focus-visible:outline-white"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6 6 18" />

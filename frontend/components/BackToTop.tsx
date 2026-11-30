@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useLang } from '@/components/LangProvider'
 
 /** Round button in the bottom corner that appears once the reader has scrolled
  *  down a screen, and takes them back to the top. Same look as the website's. */
 export default function BackToTop() {
+  const { dict } = useLang()
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -17,8 +19,8 @@ export default function BackToTop() {
   return (
     <button
       type="button"
-      aria-label="Back to top"
-      title="Back to top"
+      aria-label={dict.chrome.backToTop}
+      title={dict.chrome.backToTop}
       tabIndex={visible ? 0 : -1}
       onClick={() => {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
