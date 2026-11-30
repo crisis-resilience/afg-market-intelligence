@@ -9,10 +9,13 @@ import { siteUrl } from '@/lib/site'
 
 // Self-hosted by next/font, so the browser never calls Google (the Caddy CSP
 // only allows fonts from this origin). Noto Sans Arabic is the website's font
-// for Dari; IBM Plex Sans has no Arabic letters.
+// for Dari; IBM Plex Sans has no Arabic letters. Noto Sans Arabic is a
+// variable font: one file covers every weight. Listing weights requests the
+// same file once per weight, which breaks the build ("next/font/google
+// queries have exactly one entry").
 const plexSans = IBM_Plex_Sans({ subsets: ['latin'], variable: '--font-plex-sans' })
 const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-plex-mono' })
-const notoArabic = Noto_Sans_Arabic({ subsets: ['arabic'], weight: ['400', '500', '600', '700'], variable: '--font-noto-arabic' })
+const notoArabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-noto-arabic' })
 
 export async function generateMetadata({ params }: LayoutProps<'/[lang]'>): Promise<Metadata> {
   const { lang } = await params
