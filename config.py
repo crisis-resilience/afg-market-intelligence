@@ -211,7 +211,7 @@ NUMERIC_TO_ISO3: dict[str, str] = {
     "470": "MLT", "480": "MUS", "496": "MNG", "498": "MDA", "499": "MNE",
     "508": "MOZ", "604": "PER", "620": "PRT", "646": "RWA", "686": "SEN",
     "688": "SRB", "705": "SVN", "788": "TUN", "800": "UGA", "807": "MKD",
-    "834": "TZA", "858": "URY", "887": "YEM", "894": "ZMB",
+    "834": "TZA", "858": "URY", "887": "YEM", "894": "ZMB", "188": "CRI",
 }
 
 # ISO3 -> ISO 3166 alpha-2, for every market in NUMERIC_TO_ISO3. External
@@ -223,7 +223,7 @@ NUMERIC_TO_ISO3: dict[str, str] = {
 ISO3_TO_ISO2: dict[str, str] = {
     "ARE": "AE", "ARG": "AR", "ARM": "AM", "AUS": "AU", "AUT": "AT", "AZE": "AZ", "BEL": "BE", "BGD": "BD",
     "BGR": "BG", "BHR": "BH", "BIH": "BA", "BLR": "BY", "BRA": "BR", "BRN": "BN", "BTN": "BT", "CAN": "CA",
-    "CHE": "CH", "CHN": "CN", "CIV": "CI", "CYP": "CY", "CZE": "CZ", "DEU": "DE", "DNK": "DK", "DZA": "DZ",
+    "CHE": "CH", "CHN": "CN", "CIV": "CI", "CRI": "CR", "CYP": "CY", "CZE": "CZ", "DEU": "DE", "DNK": "DK", "DZA": "DZ",
     "EGY": "EG", "ESP": "ES", "EST": "EE", "ETH": "ET", "FIN": "FI", "FRA": "FR", "GAB": "GA", "GBR": "GB",
     "GEO": "GE", "GRC": "GR", "GTM": "GT", "HKG": "HK", "HRV": "HR", "HUN": "HU", "IDN": "ID", "IND": "IN",
     "IRL": "IE", "IRN": "IR", "IRQ": "IQ", "ISL": "IS", "ISR": "IL", "ITA": "IT", "JOR": "JO", "JPN": "JP",
@@ -366,13 +366,14 @@ PRODUCTS = {
         'description': 'Cumin seeds',
     },
     'Fenugreek': {
-        # NB: HS2022 split African cherry bark (Prunus africana) out of this
-        # n.e.c. bucket into its own code (121160) -- unrelated to fenugreek,
-        # so 121190 keeps the same scope for our purposes across revisions.
-        # See reference/hs2017_hs2022_correlation.csv.
-        'codes': ['121190'],
+        # Fenugreek seed is a spice: 0910 99 ("other spices"; India's national
+        # line 0910 99 12, Afghanistan's 0910 99 10). Until 2026-11-12 it was on
+        # 121190 (medicinal plants n.e.c.), which credited it with trade that
+        # was really other plants. 091099 is still a broad code, so its figures
+        # cover other spices too.
+        'codes': ['091099'],
         'category': 'Spices & Herbs',
-        'description': 'Fenugreek and other plants used in pharmacy/perfumery',
+        'description': 'Fenugreek and other spices n.e.c.',
     },
     'Asafoetida': {
         'codes': ['130190'],

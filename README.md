@@ -241,6 +241,8 @@ afg-market-intelligence/
 
 **Note on Liquorice Root:** the dedicated liquorice-root code (`121110`) is valid but essentially unused by reporters (only 2 global records across 2021-2024). Real root trade is captured instead via `121190`, a broader "other plants n.e.c." catch-all that also includes unrelated goods (ginseng, coca leaf, poppy straw, ephedra), so figures aren't liquorice-exclusive. **Liquorice Extract** (processed liquorice, `130212`) is tracked as a separate product and does not have this issue — it is a precise, liquorice-specific code.
 
+**Note on Fenugreek:** fenugreek seed is a spice, tracked under `091099` ("other spices"; India's national line 0910 99 12). This is still a broad code, so the figures cover other spices too. Until 2026-11-12 it was tracked under `121190`, the same code as Liquorice Root, which credited fenugreek with trade in other medicinal plants.
+
 **Note on Mulberries:** no "dried mulberries" code exists anywhere in the Harmonized System — mulberries only appear grouped with raspberries, blackberries and loganberries under a **fresh** heading (`081020`) or a **cooked/frozen** heading (`081120`), never in the dried-fruit chapter. Tracked as two separate products rather than one "Dried Mulberries" entry, since neither code is actually for dried fruit.
 
 **Note on Lapis Lazuli:** lapis lazuli has no HS6 code of its own. It falls under Comtrade's general precious/semi-precious stone categories, which vary by processing stage, so it is tracked as three separate products: `710310` (unworked/roughly shaped), `710399` (worked, not strung/mounted/set), and `711620` (finished articles). Figures for each include other precious/semi-precious stones reported under the same code, not lapis lazuli exclusively.
