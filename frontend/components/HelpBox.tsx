@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '@/components/LangProvider'
 
@@ -13,6 +13,9 @@ import { useLang } from '@/components/LangProvider'
 export const HOW_TO_READ_ID = 'how-to-read'
 
 const OPEN_EVENT = 'helpbox:open'
+
+// For useSyncExternalStore: "am I in the browser?" never changes
+const noSubscribe = () => () => {}
 
 function InfoIcon() {
   return (
@@ -47,12 +50,12 @@ export default function HelpBox({ id, title, children }: { id?: string; title: s
 export function HelpPanel({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   const { dict } = useLang()
   const [open, setOpen] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  // The panel is portalled into <body>, which exists only in the browser:
+  // false while rendering on the server and hydrating, true after that.
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false)
   const trigger = useRef<HTMLButtonElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
   const titleId = useId()
-
-  useEffect(() => setMounted(true), [])
 
   // openHelpBox(id) from elsewhere on the page (card 1 of the next steps)
   useEffect(() => {
